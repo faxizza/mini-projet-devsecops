@@ -1,0 +1,27 @@
+name: devsecops
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests_flask:
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install -r requirements.txt
+          pytest -v
+
+  construction_docker:
+    needs: tests_flask
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "tp-gitlab-flask:${{ github.sha }}" .
