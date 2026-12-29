@@ -18,7 +18,7 @@ def test_info():
 def test_bonjour():
     reponse = app.test_client().get("/bonjour")
     assert reponse.status_code == 200
-    assert reponse.get_json() == {"message": "salut"}
+    assert reponse.get_json() == {"message": "bonjour"}
 
 def test_route_inconnue():
     reponse = app.test_client().get("/inconnue")
