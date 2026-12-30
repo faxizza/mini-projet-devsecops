@@ -20,6 +20,17 @@ jobs:
           . .venv/bin/activate
           pip install -r requirements.txt
 
+      - name: Vérifier la présence du secret
+        env:
+          DEMO_SECRET: ${{ secrets.DEMO_SECRET }}
+        run: |
+          if [ -n "$DEMO_SECRET" ]; then
+            echo "Secret configuré et disponible"
+          else
+            echo "Secret absent"
+            exit 1
+          fi
+
       - name: Exécuter les tests
         run: |
           . .venv/bin/activate
@@ -63,8 +74,26 @@ jobs:
           name: rapport-pip-audit
           path: pip-audit-report.txt
 
+  secret_detection:
+    needs: tests_flask
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Détecter les secrets avec Gitleaks
+        run: |
+          gitleaks git . --redact -v --report-format json --report-path gitleaks-report.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rapport-gitleaks
+          path: gitleaks-report.json
+
   construction_docker:
-    needs: [tests_flask, sast_bandit, sca_dependencies]
+    needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection]
     runs-on: [self-hosted, tp-local]
     steps:
       - uses: actions/checkout@v7
