@@ -38,3 +38,7 @@ def introuvable(erreur):
 @app.errorhandler(500)
 def erreur_interne(erreur):
     return jsonify(erreur="erreur interne"), 500
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
