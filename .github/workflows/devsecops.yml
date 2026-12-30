@@ -13,15 +13,40 @@ jobs:
     runs-on: [self-hosted, tp-local]
     steps:
       - uses: actions/checkout@v7
-      - run: |
+
+      - name: Installer les dépendances
+        run: |
           python3 -m venv .venv
           . .venv/bin/activate
           pip install -r requirements.txt
+
+      - name: Exécuter les tests
+        run: |
+          . .venv/bin/activate
           pytest -v
 
-  construction_docker:
+  sast_bandit:
     needs: tests_flask
     runs-on: [self-hosted, tp-local]
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t "tp-gitlab-flask:${{ github.sha }}" .
+
+      - name: Installer Bandit
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bandit"
+          . "$RUNNER_TEMP/bandit/bin/activate"
+          pip install bandit==1.9.4
+
+      - name: Analyser le code
+        run: |
+          "$RUNNER_TEMP/bandit/bin/bandit" -r . -x ./.venv,./tests
+
+  construction_docker:
+    needs: [tests_flask, sast_bandit]
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Construire l'image Docker
+        run: |
+          docker build -t "tp-gitlab-flask:${{ github.sha }}" .
