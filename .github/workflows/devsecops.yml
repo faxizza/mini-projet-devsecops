@@ -44,8 +44,27 @@ jobs:
           name: rapport-bandit
           path: bandit-report.txt
 
+  sca_dependencies:
+    needs: tests_flask
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+
+      - shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pip-audit"
+          . "$RUNNER_TEMP/pip-audit/bin/activate"
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.txt 2>&1 | tee pip-audit-report.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rapport-pip-audit
+          path: pip-audit-report.txt
+
   construction_docker:
-    needs: [tests_flask, sast_bandit]
+    needs: [tests_flask, sast_bandit, sca_dependencies]
     runs-on: [self-hosted, tp-local]
     steps:
       - uses: actions/checkout@v7
