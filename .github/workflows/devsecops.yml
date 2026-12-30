@@ -31,15 +31,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Installer Bandit
+      - shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/bandit"
           . "$RUNNER_TEMP/bandit/bin/activate"
           pip install bandit==1.9.4
+          bandit -r . -x ./.venv,./tests 2>&1 | tee bandit-report.txt
 
-      - name: Analyser le code
-        run: |
-          "$RUNNER_TEMP/bandit/bin/bandit" -r . -x ./.venv,./tests
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rapport-bandit
+          path: bandit-report.txt
 
   construction_docker:
     needs: [tests_flask, sast_bandit]
