@@ -144,3 +144,11 @@ jobs:
           path: |
             trivy-report.txt
             sbom.json
+  security_gate:
+    needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection, iac_security, construction_docker, container_scanning]
+    if: always()
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - run: echo "Security Gate valide"
