@@ -92,8 +92,32 @@ jobs:
           name: rapport-gitleaks
           path: gitleaks-report.json
 
+  iac_security:
+    needs: tests_flask
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer Checkov
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checkov"
+          "$RUNNER_TEMP/checkov/bin/pip" install checkov==3.4.20
+
+      - name: Analyser Terraform avec Checkov
+        run: |
+          "$RUNNER_TEMP/checkov/bin/checkov" -d terraform/ --framework terraform
+
+      - name: Valider et contrôler le plan Terraform
+        shell: bash
+        run: |
+          terraform -chdir=terraform init -backend-config="path=$RUNNER_TEMP/iac-verif.tfstate"
+          terraform -chdir=terraform validate
+          terraform -chdir=terraform plan -var="image=tp-gitlab-flask:manuel" -out="$RUNNER_TEMP/plan.tfplan"
+          terraform -chdir=terraform show -json "$RUNNER_TEMP/plan.tfplan" > "$RUNNER_TEMP/plan.json"
+          python3 scripts/check_terraform.py "$RUNNER_TEMP/plan.json"
+
   construction_docker:
-    needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection]
+    needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection, iac_security]
     runs-on: [self-hosted, tp-local]
     steps:
       - uses: actions/checkout@v7
@@ -101,6 +125,7 @@ jobs:
       - name: Construire l'image Docker
         run: |
           docker build -t "tp-gitlab-flask:${{ github.sha }}" .
+
   container_scanning:
     needs: construction_docker
     runs-on: [self-hosted, tp-local]
