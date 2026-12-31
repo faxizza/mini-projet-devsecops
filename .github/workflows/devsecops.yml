@@ -119,23 +119,25 @@ jobs:
   construction_docker:
     needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection, iac_security]
     runs-on: [self-hosted, tp-local]
+    outputs:
+      image_id: ${{ steps.build.outputs.image_id }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Construire l'image Docker
+      - id: build
         run: |
           docker build -t "tp-gitlab-flask:${{ github.sha }}" .
+          echo "image_id=$(docker image inspect -f '{{.Id}}' "tp-gitlab-flask:${{ github.sha }}")" >> "$GITHUB_OUTPUT"
 
   container_scanning:
     needs: construction_docker
     runs-on: [self-hosted, tp-local]
     steps:
       - name: SBOM CycloneDX
-        run: trivy image --format cyclonedx --output sbom.json "tp-gitlab-flask:${{ github.sha }}"
+        run: trivy image --format cyclonedx --output sbom.json "${{ needs.construction_docker.outputs.image_id }}"
 
       - name: Seuil bloquant
         shell: bash
-        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "tp-gitlab-flask:${{ github.sha }}" | tee trivy-report.txt
+        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ needs.construction_docker.outputs.image_id }}" | tee trivy-report.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
