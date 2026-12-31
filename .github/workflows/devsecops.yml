@@ -1,3 +1,4 @@
+cat > .github/workflows/devsecops.yml <<'EOF'
 name: devsecops
 
 on:
@@ -7,6 +8,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: devsecops
+  cancel-in-progress: false
 
 jobs:
   tests_flask:
@@ -123,6 +128,7 @@ jobs:
       image_id: ${{ steps.build.outputs.image_id }}
     steps:
       - uses: actions/checkout@v7
+
       - id: build
         run: |
           docker build -t "tp-gitlab-flask:${{ github.sha }}" .
@@ -133,11 +139,13 @@ jobs:
     runs-on: [self-hosted, tp-local]
     steps:
       - name: SBOM CycloneDX
-        run: trivy image --format cyclonedx --output sbom.json "${{ needs.construction_docker.outputs.image_id }}"
+        run: |
+          trivy image --format cyclonedx --output sbom.json "${{ needs.construction_docker.outputs.image_id }}"
 
       - name: Seuil bloquant
         shell: bash
-        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ needs.construction_docker.outputs.image_id }}" | tee trivy-report.txt
+        run: |
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ needs.construction_docker.outputs.image_id }}" | tee trivy-report.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -146,6 +154,7 @@ jobs:
           path: |
             trivy-report.txt
             sbom.json
+
   security_gate:
     needs: [tests_flask, sast_bandit, sca_dependencies, secret_detection, iac_security, construction_docker, container_scanning]
     if: always()
@@ -153,4 +162,37 @@ jobs:
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
+
       - run: echo "Security Gate valide"
+
+  deploy_staging:
+    needs: [security_gate, construction_docker]
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Déployer staging avec Terraform
+        run: |
+          terraform -chdir=terraform init -reconfigure -backend-config="path=$HOME/tfstate/staging.tfstate"
+          terraform -chdir=terraform apply -auto-approve -var image="${{ needs.construction_docker.outputs.image_id }}" -var version_app="${{ github.sha }}"
+          curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:8081/health
+
+  dast_zap:
+    needs: deploy_staging
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lancer OWASP ZAP Baseline
+        run: |
+          mkdir -p zap-reports
+          cp security/zap.conf zap-reports/
+          chmod 777 zap-reports
+          docker run --rm --network host -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8081 -c zap.conf -I -r zap-report.html
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rapport-zap
+          path: zap-reports/zap-report.html
+EOF
