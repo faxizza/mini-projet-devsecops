@@ -1,4 +1,3 @@
-cat > .github/workflows/devsecops.yml <<'EOF'
 name: devsecops
 
 on:
@@ -195,4 +194,3 @@ jobs:
         with:
           name: rapport-zap
           path: zap-reports/zap-report.html
-EOF
