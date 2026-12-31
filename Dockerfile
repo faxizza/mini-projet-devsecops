@@ -8,9 +8,9 @@ WORKDIR /app
 # Copie des dépendances
 COPY requirements.txt .
 
-# Mise à jour de pip et installation des dépendances
-RUN python -m pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
+# Installation des dépendances puis retrait de pip
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y pip
 
 # Copie de l'application
 COPY app.py .
