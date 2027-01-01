@@ -1,0 +1,21 @@
+name: rescan
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rescan_production:
+    runs-on: [self-hosted, tp-local]
+    steps:
+      - name: Scanner l'image de production avec Trivy
+        run: |
+          trivy image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            "$(docker inspect -f '{{.Image}}' flask-app)"
