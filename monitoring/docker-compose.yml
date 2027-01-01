@@ -1,0 +1,22 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.5
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    external: true
