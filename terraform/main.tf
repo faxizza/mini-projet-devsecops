@@ -17,7 +17,7 @@ resource "docker_container" "app" {
   ports {
     internal = 8000
     external = var.port
-    ip = "127.0.0.1"
+    ip       = "127.0.0.1"
   }
 
   env           = ["APP_VERSION=${var.version_app}"]
